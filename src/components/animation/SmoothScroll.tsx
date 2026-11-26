@@ -1,18 +1,14 @@
 "use client";
 
-import React, { useEffect } from "react";
+import React, { useEffect, useRef } from "react";
 import Lenis from "lenis";
 import { initGSAP } from "@/lib/animations";
-
-declare global {
-  interface Window {
-    __lenis?: Lenis;
-  }
-}
+import { scrollToTarget } from "@/lib/scroll";
 
 export default function SmoothScroll({ children }: { children: React.ReactNode }) {
+  const globalProgressRef = useRef<HTMLDivElement | null>(null);
+
   useEffect(() => {
-    // If user prefers reduced motion, do not initialize smooth momentum scrolling
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       return;
     }
@@ -20,19 +16,18 @@ export default function SmoothScroll({ children }: { children: React.ReactNode }
     const { gsap, ScrollTrigger } = initGSAP();
 
     const isTouchOrMobile =
-      typeof window !== "undefined" &&
-      (window.innerWidth < 768 ||
-        "ontouchstart" in window ||
-        navigator.maxTouchPoints > 0);
+      window.innerWidth < 768 ||
+      "ontouchstart" in window ||
+      navigator.maxTouchPoints > 0;
 
-    // On mobile devices, native 120Hz momentum scroll is optimal; Lenis is configured with zero friction
+    // Silky exponential inertia on desktop; responsive native feel on touch
     const lenis = new Lenis({
-      lerp: isTouchOrMobile ? 1.0 : 0.085, // Native 1:1 instantaneous response on mobile, silky lerp on desktop
+      lerp: isTouchOrMobile ? 0.9 : 0.08,
       orientation: "vertical",
       gestureOrientation: "vertical",
       smoothWheel: true,
-      wheelMultiplier: 1.0,
-      touchMultiplier: 1.0,
+      wheelMultiplier: 0.95,
+      touchMultiplier: 1.1,
       syncTouch: false,
       infinite: false,
       autoResize: true,
@@ -40,19 +35,29 @@ export default function SmoothScroll({ children }: { children: React.ReactNode }
 
     window.__lenis = lenis;
 
-    // Direct synchronization: link Lenis to ScrollTrigger update
-    lenis.on("scroll", ScrollTrigger.update);
+    // Sync Lenis scroll events with GSAP ScrollTrigger & global progress hairline
+    const handleLenisScroll = ({
+      progress,
+    }: {
+      progress: number;
+    }) => {
+      ScrollTrigger.update();
+      if (globalProgressRef.current) {
+        globalProgressRef.current.style.transform = `scaleX(${Math.min(1, Math.max(0, progress))})`;
+      }
+    };
 
-    // Direct integration with GSAP ticker (Zero out-of-phase jitter or frame drops)
+    lenis.on("scroll", handleLenisScroll);
+
     const updateTicker = (time: number) => {
       lenis.raf(time * 1000);
     };
 
     gsap.ticker.add(updateTicker);
-    // Intelligent lag smoothing: absorbs momentary GPU/CPU micro-stalls without jumping
-    gsap.ticker.lagSmoothing(isTouchOrMobile ? 0 : 500, isTouchOrMobile ? 0 : 33);
+    // Disable GSAP lag smoothing when driving Lenis for zero frame-jump jitter
+    gsap.ticker.lagSmoothing(0);
 
-    // Intercept in-page hash anchor clicks to smoothly scroll via Lenis
+    // Intercept all in-page hash anchor clicks so every link uses Lenis
     const handleAnchorClick = (e: MouseEvent) => {
       const target = (e.target as HTMLElement).closest("a");
       if (!target) return;
@@ -61,23 +66,65 @@ export default function SmoothScroll({ children }: { children: React.ReactNode }
         const element = document.querySelector(href);
         if (element) {
           e.preventDefault();
-          lenis.scrollTo(element as HTMLElement, {
-            offset: -30,
-            duration: 1.0,
-          });
+          scrollToTarget(href, { offset: -20, duration: 1.2 });
         }
       }
     };
 
     document.addEventListener("click", handleAnchorClick);
 
+    // Keep ScrollTrigger & Lenis dimensions synchronized when layout settles
+    let refreshRaf: number | null = null;
+    const scheduleRefresh = () => {
+      if (refreshRaf !== null) cancelAnimationFrame(refreshRaf);
+      refreshRaf = requestAnimationFrame(() => {
+        lenis.resize();
+        ScrollTrigger.refresh();
+        refreshRaf = null;
+      });
+    };
+
+    const mainEl = document.getElementById("main-content");
+    let resizeObserver: ResizeObserver | null = null;
+    if (mainEl && typeof ResizeObserver !== "undefined") {
+      resizeObserver = new ResizeObserver(() => {
+        scheduleRefresh();
+      });
+      resizeObserver.observe(mainEl);
+    }
+
+    if (document.fonts?.ready) {
+      document.fonts.ready.then(scheduleRefresh).catch(() => {});
+    }
+
+    const settleTimer = window.setTimeout(scheduleRefresh, 450);
+
     return () => {
+      window.clearTimeout(settleTimer);
+      if (refreshRaf !== null) cancelAnimationFrame(refreshRaf);
+      resizeObserver?.disconnect();
       gsap.ticker.remove(updateTicker);
+      lenis.off("scroll", handleLenisScroll);
       document.removeEventListener("click", handleAnchorClick);
       lenis.destroy();
       delete window.__lenis;
     };
   }, []);
 
-  return <>{children}</>;
+  return (
+    <>
+      {/* Ultra-slim Global Journey Progress Hairline (GPU scaleX only) */}
+      <div
+        className="fixed top-0 left-0 right-0 z-[60] h-[2px] pointer-events-none bg-transparent"
+        aria-hidden="true"
+      >
+        <div
+          ref={globalProgressRef}
+          className="h-full w-full origin-left bg-gradient-to-r from-[#C96F3B] via-[#F0A352] to-[#FFE8B8] shadow-[0_0_10px_rgba(240,163,82,0.7)] will-change-transform"
+          style={{ transform: "scaleX(0)" }}
+        />
+      </div>
+      {children}
+    </>
+  );
 }

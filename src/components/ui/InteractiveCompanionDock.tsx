@@ -1,16 +1,19 @@
 "use client";
 
-import React, { useEffect, useState, useRef } from "react";
-import {
-  Wind,
-  Volume2,
-  VolumeX,
-  Terminal,
-  Sparkles,
-  Compass,
-} from "lucide-react";
+import React, { useEffect, useState } from "react";
+import { Wind, Volume2, VolumeX, Terminal } from "lucide-react";
 import { soundEngine } from "@/lib/soundEngine";
 import InteractiveTerminal from "./InteractiveTerminal";
+
+const DOCK_SECTIONS = [
+  { id: "hero", act: "PROLOGUE", label: "HERO SCENE" },
+  { id: "about", act: "ACT 01", label: "ESSENCE & BIO" },
+  { id: "skills", act: "ACT 02", label: "CAPABILITIES" },
+  { id: "projects", act: "ACT 03", label: "SHOWCASE" },
+  { id: "journey", act: "ACT 04", label: "ODYSSEY" },
+  { id: "certifications", act: "ACT 05", label: "CREDENTIALS" },
+  { id: "contact", act: "ACT 06", label: "SANCTUARY" },
+] as const;
 
 export default function InteractiveCompanionDock() {
   const [isAudioActive, setIsAudioActive] = useState(false);
@@ -22,40 +25,41 @@ export default function InteractiveCompanionDock() {
   });
   const [gustCooling, setGustCooling] = useState(false);
 
-  // Synchronize with scroll
   useEffect(() => {
-    const handleScroll = () => {
+    let rafId: number | null = null;
+
+    const updateDock = () => {
+      rafId = null;
       const scrollY = window.scrollY;
       const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
       const progress = Math.min(1, Math.max(0, scrollY / maxScroll));
       setScrollProgress(progress);
 
-      const sections = [
-        { id: "hero", act: "PROLOGUE", label: "HERO SCENE" },
-        { id: "about", act: "ACT 01", label: "ESSENCE & BIO" },
-        { id: "skills", act: "ACT 02", label: "CAPABILITIES" },
-        { id: "projects", act: "ACT 03", label: "SHOWCASE" },
-        { id: "journey", act: "ACT 04", label: "ODYSSEY" },
-        { id: "certifications", act: "ACT 05", label: "CREDENTIALS" },
-        { id: "contact", act: "ACT 06", label: "SANCTUARY" },
-      ];
-
-      const probeY = scrollY + window.innerHeight * 0.4;
-      for (let i = sections.length - 1; i >= 0; i--) {
-        const el = document.getElementById(sections[i].id);
-        if (el && probeY >= el.offsetTop - 120) {
-          setActiveStage(sections[i]);
+      const probeY = window.innerHeight * 0.4;
+      for (let i = DOCK_SECTIONS.length - 1; i >= 0; i--) {
+        const el = document.getElementById(DOCK_SECTIONS[i].id);
+        if (el && el.getBoundingClientRect().top <= probeY) {
+          setActiveStage({ act: DOCK_SECTIONS[i].act, label: DOCK_SECTIONS[i].label });
           break;
         }
       }
     };
 
+    const handleScroll = () => {
+      if (rafId === null) {
+        rafId = requestAnimationFrame(updateDock);
+      }
+    };
+
     window.addEventListener("scroll", handleScroll, { passive: true });
-    handleScroll();
-    return () => window.removeEventListener("scroll", handleScroll);
+    updateDock();
+
+    return () => {
+      if (rafId !== null) cancelAnimationFrame(rafId);
+      window.removeEventListener("scroll", handleScroll);
+    };
   }, []);
 
-  // Global Keyboard Shortcuts (Cmd+K / Ctrl+K for Terminal)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
@@ -70,16 +74,14 @@ export default function InteractiveCompanionDock() {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [isTerminalOpen]);
 
-  // Trigger Autumn Whirlwind Gust
   const triggerGust = () => {
     if (gustCooling) return;
     setGustCooling(true);
     soundEngine.playWhirlwind();
     window.dispatchEvent(new CustomEvent("summon-gust"));
-    setTimeout(() => setGustCooling(false), 1400);
+    window.setTimeout(() => setGustCooling(false), 1400);
   };
 
-  // Toggle Soundscape
   const toggleAudio = () => {
     const muted = soundEngine.toggleMute();
     setIsAudioActive(!muted);
@@ -87,12 +89,11 @@ export default function InteractiveCompanionDock() {
 
   return (
     <>
-      {/* Floating Interactive Companion Dock */}
       <aside
         aria-label="Interactive Experience Dock"
         className="fixed bottom-4 sm:bottom-6 left-4 sm:left-6 z-40 select-none pointer-events-auto"
       >
-        <div className="flex items-center gap-2 sm:gap-3 px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-full glass-panel border border-[#C96F3B]/35 shadow-2xl backdrop-blur-xl bg-[#181310]/92 text-[#F5EFE5] transition-all duration-300 hover:border-[#F0A352]/60">
+        <div className="flex items-center gap-2 sm:gap-3 px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-full glass-panel border border-[#C96F3B]/35 shadow-2xl backdrop-blur-xl bg-[#181310]/92 text-[#F5EFE5] transition-all duration-300 hover:border-[#F0A352]/65 hover:shadow-[0_10px_35px_rgba(240,163,82,0.16)]">
           {/* 1. Discovery Act Beacon */}
           <div className="flex items-center gap-2 pr-2.5 sm:pr-3 border-r border-[#C96F3B]/30">
             <div className="relative flex items-center justify-center w-2.5 h-2.5 shrink-0">
@@ -105,7 +106,7 @@ export default function InteractiveCompanionDock() {
                 <span className="text-[9px] sm:text-[10px] font-mono tracking-widest text-[#F0A352] font-semibold">
                   {activeStage.act}
                 </span>
-                <span className="text-[9px] font-mono text-[#F5EFE5]/40">
+                <span className="text-[9px] font-mono text-[#F5EFE5]/45">
                   {Math.round(scrollProgress * 100)}%
                 </span>
               </div>
@@ -145,7 +146,6 @@ export default function InteractiveCompanionDock() {
             {isAudioActive ? (
               <>
                 <Volume2 className="w-3.5 h-3.5 text-[#F0A352]" />
-                {/* Dancing Equalizer Bars */}
                 <div className="flex items-end gap-0.5 h-3">
                   {[10, 14, 8, 12].map((h, i) => (
                     <span
@@ -183,7 +183,6 @@ export default function InteractiveCompanionDock() {
         </div>
       </aside>
 
-      {/* Developer Command Center Dialog */}
       <InteractiveTerminal
         isOpen={isTerminalOpen}
         onClose={() => setIsTerminalOpen(false)}

@@ -5,12 +5,13 @@ import Image from "next/image";
 import SectionHeading from "@/components/ui/SectionHeading";
 import { portfolioData, Certification } from "@/data/portfolio";
 import { initGSAP } from "@/lib/animations";
+import { lockSmoothScroll, unlockSmoothScroll } from "@/lib/scroll";
+import { useTilt3D } from "@/hooks/useTilt3D";
 import {
   Award,
   CheckCircle2,
   ExternalLink,
   ShieldCheck,
-  Sparkles,
   Cloud,
   Database,
   Cpu,
@@ -20,7 +21,6 @@ import {
   ChevronLeft,
   ChevronRight,
   FileCheck,
-  QrCode,
   ScanLine,
   Maximize2,
 } from "lucide-react";
@@ -59,73 +59,26 @@ function CertificationCard({
   index: number;
   onInspect: (cert: Certification) => void;
 }) {
-  const cardRef = useRef<HTMLDivElement | null>(null);
-  const [tilt, setTilt] = useState({
-    rotateX: 0,
-    rotateY: 0,
-    glareX: 50,
-    glareY: 50,
-    isHovered: false,
-  });
-
-  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (!cardRef.current) return;
-    const rect = cardRef.current.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
-    const centerX = rect.width / 2;
-    const centerY = rect.height / 2;
-
-    const rotateX = ((y - centerY) / centerY) * -8;
-    const rotateY = ((x - centerX) / centerX) * 8;
-    const glareX = (x / rect.width) * 100;
-    const glareY = (y / rect.height) * 100;
-
-    setTilt({ rotateX, rotateY, glareX, glareY, isHovered: true });
-  };
-
-  const handleMouseLeave = () => {
-    setTilt({ rotateX: 0, rotateY: 0, glareX: 50, glareY: 50, isHovered: false });
-  };
+  const cardRef = useTilt3D<HTMLDivElement>({ maxTilt: 8, scale: 1.025, perspective: 1200 });
 
   return (
     <div
       ref={cardRef}
       onClick={() => onInspect(cert)}
-      onMouseMove={handleMouseMove}
-      onMouseLeave={handleMouseLeave}
-      style={{
-        transform: tilt.isHovered
-          ? `perspective(1200px) rotateX(${tilt.rotateX.toFixed(2)}deg) rotateY(${tilt.rotateY.toFixed(2)}deg) scale3d(1.025, 1.025, 1.025)`
-          : "perspective(1200px) rotateX(0deg) rotateY(0deg) scale3d(1, 1, 1)",
-        transition: tilt.isHovered ? "transform 0.08s ease-out" : "transform 0.45s ease-out",
-        transformStyle: "preserve-3d",
-      }}
-      className="cert-card relative rounded-3xl p-6 sm:p-7 glass-panel border border-[#C96F3B]/35 hover:border-[#F0A352] transition-all duration-300 bg-[#181310]/94 shadow-xl hover:shadow-[0_20px_50px_rgba(240,163,82,0.22)] flex flex-col justify-between overflow-hidden group select-none cursor-pointer"
+      className="cert-card tilt-card-3d relative rounded-3xl p-6 sm:p-7 glass-panel border border-[#C96F3B]/35 hover:border-[#F0A352] transition-colors duration-300 bg-[#181310]/94 shadow-xl hover:shadow-[0_20px_50px_rgba(240,163,82,0.22)] flex flex-col justify-between overflow-hidden group select-none cursor-pointer"
     >
       {/* Dynamic Specular Glare on Mouse Tilt */}
-      {tilt.isHovered && (
-        <div
-          className="absolute inset-0 pointer-events-none transition-opacity duration-300 z-10 rounded-3xl"
-          style={{
-            background: `radial-gradient(circle at ${tilt.glareX}% ${tilt.glareY}%, rgba(240, 163, 82, 0.25) 0%, transparent 65%)`,
-          }}
-        />
-      )}
+      <div className="tilt-glare-layer absolute inset-0 pointer-events-none z-10 rounded-3xl" />
 
-      {/* Laser Scan Horizon Beam (Sweeps across card on hover) */}
+      {/* Laser Scan Horizon Beam */}
       <div className="absolute inset-0 pointer-events-none overflow-hidden rounded-3xl z-20">
-        <div
-          className={`w-full h-full bg-gradient-to-r from-transparent via-[#F0A352]/20 to-transparent transition-transform duration-1000 ease-in-out ${
-            tilt.isHovered ? "translate-x-full" : "-translate-x-full"
-          }`}
-        />
+        <div className="w-full h-full bg-gradient-to-r from-transparent via-[#F0A352]/20 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-1000 ease-in-out" />
       </div>
 
       {/* Top glowing amber edge */}
       <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-[#F0A352] to-transparent opacity-50 group-hover:opacity-100 transition-opacity duration-500 z-20" />
 
-      {/* Header: Issuer badge & Category */}
+      {/* Header */}
       <div className="flex items-center justify-between gap-3 mb-4 relative z-20">
         <div className="flex items-center gap-2.5">
           <span className="p-2.5 rounded-xl bg-[#2D1E16] border border-[#C96F3B]/40 shadow-sm flex items-center justify-center group-hover:scale-110 transition-transform duration-300">
@@ -151,7 +104,7 @@ function CertificationCard({
         </span>
       </div>
 
-      {/* Visual Certificate Preview if available */}
+      {/* Visual Certificate Preview */}
       {cert.image && (
         <div className="relative h-32 w-full rounded-2xl overflow-hidden mb-3 border border-[#C96F3B]/30 group-hover:border-[#F0A352]/60 transition-all bg-[#0F0D0B] shadow-inner">
           <Image
@@ -172,7 +125,7 @@ function CertificationCard({
         </div>
       )}
 
-      {/* Body: Title & Description */}
+      {/* Body */}
       <div className="relative z-20 my-2">
         <h3 className="text-lg sm:text-xl font-serif font-bold text-[#F5EFE5] group-hover:text-[#F0A352] transition-colors leading-snug tracking-tight mb-2">
           {cert.title}
@@ -182,7 +135,7 @@ function CertificationCard({
         </p>
       </div>
 
-      {/* Skills Pill Tags & Footer */}
+      {/* Footer */}
       <div className="relative z-20 pt-4 mt-auto border-t border-[#C96F3B]/25">
         <div className="flex flex-wrap gap-1.5 mb-3">
           {cert.skills.map((skill) => (
@@ -246,7 +199,6 @@ export default function CertificationsSection() {
     if (!section || !grid) return;
 
     const ctx = gsap.context(() => {
-      // Parallax background drift
       if (bgImageRef.current) {
         gsap.to(bgImageRef.current, {
           yPercent: 15,
@@ -261,17 +213,16 @@ export default function CertificationsSection() {
         });
       }
 
-      // 3D Staggered Cascade Fan-out
       const cards = grid.querySelectorAll(".cert-card");
       if (cards.length > 0) {
         gsap.fromTo(
           cards,
           {
             opacity: 0,
-            y: 70,
-            rotateX: 24,
-            rotateY: (index: number) => ((index % 3) - 1) * 8,
-            scale: 0.9,
+            y: 60,
+            rotateX: 22,
+            rotateY: (index: number) => ((index % 3) - 1) * 7,
+            scale: 0.91,
           },
           {
             opacity: 1,
@@ -279,9 +230,9 @@ export default function CertificationsSection() {
             rotateX: 0,
             rotateY: 0,
             scale: 1,
-            duration: 0.85,
-            stagger: 0.08,
-            ease: "back.out(1.25)",
+            duration: 0.8,
+            stagger: 0.075,
+            ease: "back.out(1.2)",
             scrollTrigger: {
               trigger: grid,
               start: "top 82%",
@@ -292,62 +243,75 @@ export default function CertificationsSection() {
       }
     }, sectionRef);
 
-    const timer = setTimeout(() => {
+    const timer = window.setTimeout(() => {
       ScrollTrigger.refresh();
-    }, 400);
+    }, 350);
 
     return () => {
-      clearTimeout(timer);
+      window.clearTimeout(timer);
       ctx.revert();
     };
-  }, [filteredCerts.length]);
+  }, [activeCategory, filteredCerts.length]);
 
-  // 2. Holographic Certificate Modal 3D Entrance Animation
+  // 2. Holographic Certificate Modal 3D Entrance + Lenis Lock
+  const inspectId = inspectCert?.id ?? null;
   useEffect(() => {
-    if (!inspectCert || !modalRef.current) return;
-    const { gsap } = initGSAP();
+    if (!inspectId) return;
 
-    gsap.fromTo(
-      modalRef.current,
-      {
-        transformOrigin: "center center",
-        scale: 0.82,
-        rotateX: 20,
-        y: 40,
-        opacity: 0.1,
-        filter: "brightness(2) drop-shadow(0 0 35px rgba(240,163,82,0.8))",
-      },
-      {
-        scale: 1,
-        rotateX: 0,
-        y: 0,
-        opacity: 1,
-        filter: "brightness(1) drop-shadow(0 30px 80px rgba(0,0,0,0.95))",
-        duration: 0.6,
-        ease: "back.out(1.2)",
-      }
-    );
-  }, [inspectCert?.id]);
+    lockSmoothScroll();
 
-  // 3. Close Handler with reverse mechanical 3D fold
+    if (
+      modalRef.current &&
+      !window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      const { gsap } = initGSAP();
+      gsap.fromTo(
+        modalRef.current,
+        {
+          transformOrigin: "center center",
+          scale: 0.84,
+          rotateX: 18,
+          y: 36,
+          opacity: 0.1,
+          filter: "brightness(1.8) drop-shadow(0 0 30px rgba(240,163,82,0.75))",
+        },
+        {
+          scale: 1,
+          rotateX: 0,
+          y: 0,
+          opacity: 1,
+          filter: "brightness(1) drop-shadow(0 30px 80px rgba(0,0,0,0.95))",
+          duration: 0.55,
+          ease: "back.out(1.2)",
+        }
+      );
+    }
+
+    return () => {
+      unlockSmoothScroll();
+    };
+  }, [inspectId]);
+
   const handleCloseModal = useCallback(() => {
-    if (!modalRef.current) {
+    if (
+      !modalRef.current ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
       setInspectCert(null);
       return;
     }
     const { gsap } = initGSAP();
     gsap.to(modalRef.current, {
-      scale: 0.85,
-      rotateX: -20,
-      y: 30,
+      scale: 0.86,
+      rotateX: -16,
+      y: 26,
       opacity: 0,
-      duration: 0.35,
+      duration: 0.3,
       ease: "power2.in",
       onComplete: () => setInspectCert(null),
     });
   }, []);
 
-  // Keyboard navigation
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
@@ -408,7 +372,7 @@ export default function CertificationsSection() {
           description="Industry-recognized accreditations spanning Microsoft Azure Cloud, MongoDB Vector Search & AI Agents, Retrieval-Augmented Generation (RAG), and Professional Software Engineering."
         />
 
-        {/* Interactive Filter Pills (Touch scrollable on mobile) */}
+        {/* Interactive Filter Pills */}
         <div className="flex items-center justify-start sm:justify-center gap-2 overflow-x-auto no-scrollbar -mt-6 sm:-mt-10 mb-8 sm:mb-14 px-2 py-1 max-w-full">
           {categories.map((category) => (
             <button
@@ -432,7 +396,7 @@ export default function CertificationsSection() {
           ))}
         </div>
 
-        {/* Certification Cards Grid with 3D Tilt & Click to Inspect */}
+        {/* Certification Cards Grid */}
         <div
           ref={gridRef}
           className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-7"
@@ -465,15 +429,18 @@ export default function CertificationsSection() {
           </div>
 
           <div className="flex items-center gap-4 text-[11px] text-[#FFE8B8]/80">
-            <span>● 7 Professional Accreditations</span>
+            <span>● {certifications.length} Professional Accreditations</span>
             <span>● Cloud · AI · Databases</span>
           </div>
         </div>
       </div>
 
-      {/* 4. HOLOGRAPHIC CERTIFICATE INSPECTOR MODAL (Interactive 3D Vault) */}
+      {/* HOLOGRAPHIC CERTIFICATE INSPECTOR MODAL */}
       {inspectCert && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 lg:p-8 bg-[#0E0C0A]/85 backdrop-blur-xl">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 lg:p-8 bg-[#0E0C0A]/85 backdrop-blur-xl"
+          style={{ perspective: "1400px" }}
+        >
           <div
             onClick={handleCloseModal}
             className="absolute inset-0 pointer-events-auto"
@@ -481,13 +448,11 @@ export default function CertificationsSection() {
 
           <div
             ref={modalRef}
-            className="relative w-full max-w-3xl rounded-3xl overflow-hidden glass-panel border border-[#F0A352]/60 bg-[#161210]/95 shadow-[0_30px_90px_rgba(0,0,0,0.95)] z-20 flex flex-col max-h-[90vh] pointer-events-auto"
+            className="relative w-full max-w-3xl rounded-3xl overflow-hidden glass-panel border border-[#F0A352]/60 bg-[#161210]/95 shadow-[0_30px_90px_rgba(0,0,0,0.95)] z-20 flex flex-col max-h-[90dvh] pointer-events-auto"
             style={{ transformStyle: "preserve-3d" }}
           >
-            {/* Top Amber Energy Edge */}
             <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-[#F0A352] to-transparent shadow-[0_0_15px_#F0A352]" />
 
-            {/* Modal Header */}
             <div className="px-6 py-4 flex items-center justify-between border-b border-[#C96F3B]/30 bg-[#1D1714]">
               <div className="flex items-center gap-2.5">
                 <span className="px-2.5 py-0.5 rounded-full text-xs font-mono font-bold bg-[#F0A352] text-[#181310]">
@@ -500,7 +465,6 @@ export default function CertificationsSection() {
               </div>
 
               <div className="flex items-center gap-2">
-                {/* Switcher */}
                 <div className="flex items-center border border-[#C96F3B]/35 rounded-full overflow-hidden bg-[#201C19] mr-2">
                   <button
                     onClick={handlePrevCert}
@@ -519,7 +483,6 @@ export default function CertificationsSection() {
                   </button>
                 </div>
 
-                {/* Close Button */}
                 <button
                   onClick={handleCloseModal}
                   aria-label="Close certificate inspector"
@@ -530,10 +493,11 @@ export default function CertificationsSection() {
               </div>
             </div>
 
-            {/* Modal Body: The Certificate Document Canvas */}
-            <div className="p-6 sm:p-8 overflow-y-auto space-y-6 scrollbar-thin scrollbar-thumb-[#C96F3B]/30">
+            <div
+              data-lenis-prevent
+              className="p-6 sm:p-8 overflow-y-auto space-y-6 custom-scrollbar"
+            >
               {inspectCert.image ? (
-                /* Real Certificate Document Viewer */
                 <div className="space-y-5">
                   <div className="relative rounded-2xl overflow-hidden border-2 border-[#C96F3B]/50 bg-[#0C0A09] shadow-2xl group">
                     <div className="relative w-full aspect-[4/3] sm:aspect-[16/11] max-h-[460px] overflow-hidden flex items-center justify-center p-2 sm:p-4 bg-gradient-to-b from-[#181310] to-[#0E0C0A]">
@@ -547,13 +511,11 @@ export default function CertificationsSection() {
                       />
                     </div>
 
-                    {/* Holographic Laser Horizon Line */}
                     <div className="absolute inset-0 pointer-events-none overflow-hidden">
                       <div className="w-full h-full bg-gradient-to-b from-transparent via-[#F0A352]/10 to-transparent animate-pulse" />
                     </div>
                   </div>
 
-                  {/* Document Verification & Action Bar */}
                   <div className="p-4 sm:p-5 rounded-2xl border border-[#C96F3B]/35 bg-[#181310]/95 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs font-mono shadow-md">
                     <div className="flex items-start sm:items-center gap-3 w-full sm:w-auto">
                       <div className="p-2.5 rounded-xl bg-[#2D1E16] border border-[#F0A352]/40 text-[#34D399] shrink-0">
@@ -597,7 +559,6 @@ export default function CertificationsSection() {
                   </div>
                 </div>
               ) : (
-                /* Guilloche Certificate Diploma Canvas Fallback */
                 <div className="relative rounded-2xl p-6 sm:p-8 border-2 border-[#C96F3B]/40 bg-gradient-to-br from-[#1E1713] via-[#14100E] to-[#1E1713] shadow-inner text-center overflow-hidden">
                   <div className="absolute top-2 left-2 w-8 h-8 border-t-2 border-l-2 border-[#F0A352]/60" />
                   <div className="absolute top-2 right-2 w-8 h-8 border-t-2 border-r-2 border-[#F0A352]/60" />
@@ -645,7 +606,6 @@ export default function CertificationsSection() {
                 </div>
               )}
 
-              {/* Competencies & Details Matrix */}
               <div>
                 <span className="text-xs font-mono uppercase tracking-wider text-[#F0A352] block mb-2 font-bold">
                   Accredited Competencies &amp; Skills:
@@ -663,7 +623,6 @@ export default function CertificationsSection() {
               </div>
             </div>
 
-            {/* Modal Footer */}
             <div className="px-5 sm:px-6 py-3.5 sm:py-4 border-t border-[#C96F3B]/30 bg-[#1D1714] flex flex-col sm:flex-row items-center justify-between gap-3 text-xs font-mono text-[#F5EFE5]/70">
               <span className="text-[#F0A352] truncate max-w-full text-center sm:text-left">
                 Credential ID: {inspectCert.credentialId || "AZ-900 / Official Verified"}

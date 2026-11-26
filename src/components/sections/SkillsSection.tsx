@@ -14,11 +14,10 @@ import {
   Check,
   ChevronRight,
   Sparkles,
-  Compass,
-  CheckCircle2,
 } from "lucide-react";
 import { portfolioData, SkillCategory } from "@/data/portfolio";
 import { initGSAP } from "@/lib/animations";
+import { scrollToTarget } from "@/lib/scroll";
 
 function getCategoryIcon(index: number) {
   switch (index) {
@@ -39,6 +38,7 @@ function getCategoryIcon(index: number) {
 
 export default function SkillsSection() {
   const sectionRef = useRef<HTMLElement | null>(null);
+  const pinStageRef = useRef<HTMLDivElement | null>(null);
   const trackWrapperRef = useRef<HTMLDivElement | null>(null);
   const trackRef = useRef<HTMLDivElement | null>(null);
   const progressBarRef = useRef<HTMLDivElement | null>(null);
@@ -53,39 +53,35 @@ export default function SkillsSection() {
       return;
     }
 
-    const isDesktop = typeof window !== "undefined" && window.innerWidth >= 1024;
+    const isDesktop = window.innerWidth >= 1024;
     if (!isDesktop) {
-      // Mobile & tablet use smooth native touch-snap scroll without screen pinning
       return;
     }
 
     const section = sectionRef.current;
+    const pinStage = pinStageRef.current;
     const trackWrapper = trackWrapperRef.current;
     const track = trackRef.current;
-    if (!section || !track) return;
+    if (!section || !pinStage || !track) return;
 
     const ctx = gsap.context(() => {
-      // Total travel distance across all cards
-      const getTotalTravel = () => {
-        return Math.max(0, track.scrollWidth - window.innerWidth + 100);
-      };
+      const getTotalTravel = () => Math.max(0, track.scrollWidth - window.innerWidth + 100);
 
-      // Calibrate pinned scroll distance so horizontal scroll matches natural vertical velocity
+      // Calibrated runway distance per DESIGN.md (>= 2.8x viewport height)
       const getScrollDistance = () => {
         const travel = getTotalTravel();
-        return Math.max(Math.round(window.innerHeight * 2.5), Math.round(travel * 1.1));
+        return Math.max(Math.round(window.innerHeight * 2.8), Math.round(travel * 1.15));
       };
 
-      // 1. "Before it set": Vertical scroll takes ~2 scrolls while cards slide in from the right
       if (trackWrapper) {
         gsap.fromTo(
           trackWrapper,
-          { x: () => Math.round(window.innerWidth * 0.35) },
+          { x: () => Math.round(window.innerWidth * 0.28) },
           {
             x: 0,
             ease: "none",
             scrollTrigger: {
-              trigger: section,
+              trigger: pinStage,
               start: "top 95%",
               end: "top top",
               scrub: 1.0,
@@ -95,19 +91,18 @@ export default function SkillsSection() {
         );
       }
 
-      // 2. "Once set": Section pins at top top with silky smooth horizontal motion matching vertical scroll
-      gsap.fromTo(
+      const horizontalTween = gsap.fromTo(
         track,
         { x: 0 },
         {
           x: () => -getTotalTravel(),
           ease: "none",
           scrollTrigger: {
-            trigger: section,
+            trigger: pinStage,
             start: "top top",
             end: () => `+=${getScrollDistance()}`,
             pin: true,
-            scrub: 1.0, // Silky, momentum-matched Lenis scrub
+            scrub: 1.0,
             anticipatePin: 1,
             invalidateOnRefresh: true,
             onUpdate: (self) => {
@@ -119,17 +114,38 @@ export default function SkillsSection() {
         }
       );
 
-      // 3. Subtle parallax on card inner contents
-      const parallaxInners = track.querySelectorAll(".card-parallax-inner");
+      // Subtle 3D perspective glide as each domain card enters the viewport
+      const domainCards = track.querySelectorAll<HTMLElement>(".skill-domain-card");
+      domainCards.forEach((card) => {
+        gsap.fromTo(
+          card,
+          { rotateY: 10, scale: 0.94, opacity: 0.72 },
+          {
+            rotateY: 0,
+            scale: 1,
+            opacity: 1,
+            ease: "power2.out",
+            scrollTrigger: {
+              trigger: card,
+              containerAnimation: horizontalTween,
+              start: "left 92%",
+              end: "center center",
+              scrub: true,
+            },
+          }
+        );
+      });
+
+      const parallaxInners = track.querySelectorAll<HTMLElement>(".card-parallax-inner");
       if (parallaxInners.length > 0) {
         gsap.fromTo(
           parallaxInners,
-          { x: 25 },
+          { x: 22 },
           {
-            x: -25,
+            x: -22,
             ease: "none",
             scrollTrigger: {
-              trigger: section,
+              trigger: pinStage,
               start: "top top",
               end: () => `+=${getScrollDistance()}`,
               scrub: 1.0,
@@ -139,13 +155,12 @@ export default function SkillsSection() {
         );
       }
 
-      // 4. Parallax background drift
       if (bgImageRef.current) {
         gsap.to(bgImageRef.current, {
           x: "-6%",
           ease: "none",
           scrollTrigger: {
-            trigger: section,
+            trigger: pinStage,
             start: "top top",
             end: () => `+=${getScrollDistance()}`,
             scrub: 1.0,
@@ -155,12 +170,12 @@ export default function SkillsSection() {
       }
     }, sectionRef);
 
-    const timer = setTimeout(() => {
+    const timer = window.setTimeout(() => {
       ScrollTrigger.refresh();
     }, 400);
 
     return () => {
-      clearTimeout(timer);
+      window.clearTimeout(timer);
       ctx.revert();
     };
   }, [categories.length]);
@@ -171,17 +186,23 @@ export default function SkillsSection() {
       ref={sectionRef}
       className="relative w-full overflow-hidden bg-[#201C19]"
     >
-      {/* Lenis.dev Top Linear Progress Bar */}
-      <div className="fixed top-0 left-0 right-0 z-50 pointer-events-none h-[2.5px] bg-[#201C19]/40">
+      {/* Showcase Stage (Dedicated inner pin container keeps <section> stable for React) */}
+      <div
+        ref={pinStageRef}
+        className="relative w-full min-h-screen py-24 lg:py-0 lg:h-screen overflow-hidden flex flex-col justify-center"
+      >
+        {/* Scoped Desktop Runway Progress Bar (Lives inside the pinned stage) */}
         <div
-          ref={progressBarRef}
-          className="h-full w-full bg-gradient-to-r from-[#C96F3B] via-[#F0A352] to-[#FFE8B8] origin-left shadow-sm shadow-[#F0A352] will-change-transform"
-          style={{ transform: "scaleX(0)" }}
-        />
-      </div>
+          className="hidden lg:block absolute bottom-6 left-1/2 -translate-x-1/2 z-30 w-56 h-[3px] rounded-full bg-[#2D1E16]/90 border border-[#C96F3B]/30 overflow-hidden pointer-events-none"
+          aria-hidden="true"
+        >
+          <div
+            ref={progressBarRef}
+            className="h-full w-full bg-gradient-to-r from-[#C96F3B] via-[#F0A352] to-[#FFE8B8] origin-left shadow-[0_0_10px_#F0A352] will-change-transform"
+            style={{ transform: "scaleX(0)" }}
+          />
+        </div>
 
-      {/* Showcase Stage (Responsive touch-snap on mobile, pinned horizontal runway on desktop) */}
-      <div className="relative w-full min-h-screen py-24 lg:py-0 lg:h-screen overflow-hidden flex flex-col justify-center">
         {/* Dynamic Layer 0: Full-Bleed Anime Observatory Pavilion Background */}
         <div
           ref={bgImageRef}
@@ -202,7 +223,7 @@ export default function SkillsSection() {
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_70%_40%,rgba(240,163,82,0.18)_0%,transparent_65%)] pointer-events-none" />
         <div className="absolute bottom-10 right-10 w-96 h-96 rounded-full bg-[#C96F3B]/15 blur-[140px] pointer-events-none" />
 
-        {/* Mobile Header (Shown on mobile screens for immediate clarity) */}
+        {/* Mobile Header */}
         <div className="lg:hidden relative z-20 px-4 sm:px-6 mb-6 max-w-xl mx-auto text-center">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#201C19]/90 border border-[#F0A352]/40 text-[10px] font-mono text-[#F0A352] mb-3 shadow-sm">
             <Sparkles className="w-3 h-3 text-[#F0A352]" />
@@ -217,11 +238,12 @@ export default function SkillsSection() {
           </p>
         </div>
 
-        {/* Center: Responsive Runway (Touch Snap on Mobile, Pinned Track on Desktop) */}
+        {/* Center: Responsive Runway */}
         <div className="relative z-10 w-full overflow-x-auto lg:overflow-visible no-scrollbar">
           <div ref={trackWrapperRef} className="w-full lg:w-max will-change-transform">
             <div
               ref={trackRef}
+              style={{ perspective: "1400px" }}
               className="flex flex-row items-stretch lg:items-center gap-4 sm:gap-6 lg:gap-10 px-4 sm:px-8 w-full lg:w-max snap-x snap-mandatory lg:snap-none overflow-x-auto lg:overflow-visible no-scrollbar pb-6 lg:pb-0 will-change-transform"
             >
               {/* 1. BIG 'SKILLS' TITLE (Desktop Lead Banner) */}
@@ -229,10 +251,9 @@ export default function SkillsSection() {
                 <div className="card-parallax-inner flex flex-col justify-center">
                   <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#201C19]/80 border border-[#F0A352]/40 text-[11px] font-mono text-[#F0A352] mb-4 w-fit shadow-sm backdrop-blur-sm">
                     <Sparkles className="w-3.5 h-3.5 text-[#F0A352]" />
-                    <span className="font-bold tracking-widest uppercase">SECTION 02 // CAPABILITIES</span>
+                    <span className="font-bold tracking-widest uppercase">ACT 02 // CAPABILITIES</span>
                   </div>
 
-                  {/* Title size matching ASLI MICH JOSE: text-4xl sm:text-6xl md:text-7xl lg:text-8xl font-serif font-extrabold */}
                   <h2 className="text-4xl sm:text-6xl md:text-7xl lg:text-8xl font-serif font-extrabold text-[#F5EFE5] tracking-tight leading-[1.05] drop-shadow-2xl flex items-center gap-3 sm:gap-5 md:gap-6 whitespace-nowrap">
                     <span>SKILLS</span>
                     <ArrowRight className="w-8 h-8 sm:w-12 sm:h-12 md:w-14 md:h-14 lg:w-16 lg:h-16 text-[#F0A352] shrink-0 stroke-[2.5] animate-pulse" />
@@ -258,17 +279,18 @@ export default function SkillsSection() {
                 </div>
               </div>
 
-              {/* 2. DOMAIN SKILL CARDS (01 to 05, starting with Frontend Development) */}
+              {/* 2. DOMAIN SKILL CARDS */}
               {categories.map((category: SkillCategory, idx: number) => {
                 const isPrimary = idx === 0;
                 return (
                   <div
                     key={category.title}
-                    className="flex flex-col w-[86vw] sm:w-[420px] md:w-[460px] lg:w-[520px] snap-center shrink-0 select-none group"
+                    className="skill-domain-card flex flex-col w-[86vw] sm:w-[420px] md:w-[460px] lg:w-[520px] snap-center shrink-0 select-none group will-change-transform"
                   >
                     <div className="relative h-[500px] sm:h-[540px] lg:h-[62vh] min-h-[460px] max-h-[580px] rounded-3xl overflow-hidden glass-panel border border-[#C96F3B]/35 group-hover:border-[#F0A352] transition-all duration-500 shadow-2xl shadow-black/70 bg-[#1A1614]/95 flex flex-col">
+                      <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-[#F0A352] to-transparent opacity-50 group-hover:opacity-100 transition-opacity duration-500 z-20" />
+
                       <div className="card-parallax-inner p-6 sm:p-9 flex flex-col justify-between h-full relative z-10">
-                        {/* Top Row: Icon, Index & Domain Tag */}
                         <div>
                           <div className="flex items-center justify-between mb-4">
                             <div className="flex items-center gap-3.5">
@@ -293,8 +315,10 @@ export default function SkillsSection() {
                           <div className="w-full h-px bg-gradient-to-r from-[#C96F3B]/30 via-[#F0A352]/20 to-transparent mb-5" />
                         </div>
 
-                        {/* Middle: Full-Featured Skill Modules */}
-                        <div className="space-y-3 my-auto overflow-y-auto pr-1 custom-scrollbar max-h-[300px]">
+                        <div
+                          data-lenis-prevent
+                          className="space-y-3 my-auto overflow-y-auto pr-1 custom-scrollbar max-h-[300px]"
+                        >
                           {category.skills.map((skill) => (
                             <div
                               key={skill.name}
@@ -324,7 +348,6 @@ export default function SkillsSection() {
                           ))}
                         </div>
 
-                        {/* Bottom Metric */}
                         <div className="pt-4 border-t border-[#C96F3B]/25 flex items-center justify-between text-xs font-mono text-[#F5EFE5]/60 mt-auto">
                           <div className="flex items-center gap-2">
                             <span className="w-2 h-2 rounded-full bg-[#F0A352] animate-pulse" />
@@ -357,9 +380,10 @@ export default function SkillsSection() {
                 );
               })}
 
-              {/* 4. OUTRO TRANSITION CARD (Leads directly to Projects) */}
-              <div className="flex flex-col w-[85vw] sm:w-[420px] lg:w-[450px] shrink-0 select-none group">
+              {/* 4. OUTRO TRANSITION CARD */}
+              <div className="skill-domain-card flex flex-col w-[85vw] sm:w-[420px] lg:w-[450px] shrink-0 select-none group will-change-transform">
                 <div className="relative h-[56vh] sm:h-[62vh] min-h-[440px] max-h-[580px] rounded-3xl overflow-hidden glass-panel-warm border border-[#F0A352]/50 p-6 sm:p-8 flex flex-col justify-between shadow-2xl shadow-black/70 bg-gradient-to-br from-[#2D1E16] to-[#1A1614]">
+                  <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-[#F0A352] to-transparent opacity-80" />
                   <div>
                     <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#201C19]/90 border border-[#F0A352]/50 text-[10px] font-mono text-[#F0A352] mb-4 shadow-sm">
                       <Sparkles className="w-3 h-3 text-[#F0A352]" />
@@ -382,13 +406,17 @@ export default function SkillsSection() {
                         FLAGSHIP SHOWCASE:
                       </span>
                       <span className="text-sm font-serif font-bold text-[#F5EFE5] block">
-                        Creative Web Experiences & Labs
+                        Creative Web Experiences &amp; Labs
                       </span>
                     </div>
                   </div>
 
                   <a
                     href="#projects"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      scrollToTarget("#projects", { offset: 0, duration: 1.25 });
+                    }}
                     className="inline-flex items-center justify-between w-full py-3.5 px-5 rounded-2xl bg-[#F0A352] text-[#201C19] font-mono text-xs font-bold uppercase tracking-wider hover:brightness-110 active:scale-[0.98] transition-all shadow-md shadow-[#F0A352]/20"
                   >
                     <span>Explore Project Exhibits</span>
@@ -398,10 +426,10 @@ export default function SkillsSection() {
 
                 <div className="py-4 flex flex-col items-start">
                   <h3 className="text-xl sm:text-2xl font-serif font-bold text-[#F5EFE5] group-hover:text-[#F0A352] transition-colors">
-                    Act 03 // Showcase
+                    Act 03 {"//"} Showcase
                   </h3>
                   <span className="text-xs font-mono text-[#F5EFE5]/50 mt-1.5">
-                    Creative Web Experiences & Labs
+                    Creative Web Experiences &amp; Labs
                   </span>
                 </div>
               </div>

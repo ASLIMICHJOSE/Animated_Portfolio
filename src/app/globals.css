@@ -42,10 +42,29 @@ html.lenis, html.lenis body {
 ::-webkit-scrollbar-thumb {
   background: #392820;
   border-radius: 4px;
-  border: 1px solid rgba(201, 111, 59, 0.2);
+  border: 1px solid rgba(201, 111, 59, 0.25);
 }
 ::-webkit-scrollbar-thumb:hover {
   background: #9E472D;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.custom-scrollbar::-webkit-scrollbar {
+  width: 4px;
+}
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: rgba(201, 111, 59, 0.35);
+  border-radius: 9999px;
 }
 
 /* Atmospheric subtle film grain effect (Hardware accelerated, ultra lightweight) */
@@ -63,38 +82,62 @@ html.lenis, html.lenis body {
   z-index: 10;
 }
 
-/* Glow utility */
+/* Glow utilities */
 .glow-autumn {
   box-shadow: 0 0 35px -5px rgba(201, 111, 59, 0.35);
 }
 
-.glow-warm {
-  box-shadow: 0 0 30px rgba(240, 163, 82, 0.25);
+.glow-warm,
+.amber-glow {
+  box-shadow: 0 0 28px rgba(240, 163, 82, 0.32);
 }
 
-/* Glassmorphism card (Optimized for low-end GPUs with rich fallbacks) */
+.autumn-spotlight {
+  background: radial-gradient(ellipse at 50% 35%, rgba(240, 163, 82, 0.14) 0%, transparent 65%);
+}
+
+/* Glassmorphism surfaces */
 .glass-panel {
-  background: rgba(30, 26, 23, 0.85);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  border: 1px solid rgba(201, 111, 59, 0.2);
+  background: rgba(24, 19, 16, 0.90);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(201, 111, 59, 0.30);
 }
 
 .glass-panel-warm {
-  background: rgba(50, 36, 28, 0.82);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  border: 1px solid rgba(245, 239, 229, 0.12);
+  background: rgba(29, 23, 20, 0.92);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(240, 163, 82, 0.34);
 }
 
-/* Preserve the glass aesthetic while reducing the expensive backdrop sampling
-   area on compact screens and lower-memory devices. */
 @media (max-width: 767px), (prefers-reduced-data: reduce) {
   .glass-panel,
   .glass-panel-warm {
-    backdrop-filter: blur(6px);
-    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
   }
+}
+
+/* Zero-rerender 3D Interactive Card Tilt + Dynamic Specular Amber Glare */
+.tilt-card-3d {
+  transform: perspective(var(--tilt-perspective, 1100px))
+    rotateX(var(--rx, 0deg))
+    rotateY(var(--ry, 0deg))
+    scale3d(var(--tilt-scale, 1), var(--tilt-scale, 1), var(--tilt-scale, 1));
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+
+.tilt-glare-layer {
+  opacity: var(--glare-opacity, 0);
+  background: radial-gradient(
+    circle at var(--gx, 50%) var(--gy, 50%),
+    rgba(240, 163, 82, 0.24) 0%,
+    rgba(201, 111, 59, 0.08) 32%,
+    transparent 65%
+  );
+  transition: opacity 0.25s ease-out;
 }
 
 /* Text glow */
@@ -102,7 +145,7 @@ html.lenis, html.lenis body {
   text-shadow: 0 0 25px rgba(240, 163, 82, 0.45);
 }
 
-/* Prevent layout shift and horizontal overflow without disabling compositor scrolling */
+/* Prevent horizontal overflow without breaking GSAP pin / sticky positioning */
 html, body {
   max-width: 100vw;
   overflow-x: clip;
@@ -148,4 +191,17 @@ html, body {
   background: linear-gradient(90deg, rgba(201, 111, 59, 0.3), rgba(240, 163, 82, 0.9), rgba(201, 111, 59, 0.3));
   background-size: 200% 200%;
   animation: borderGlowSweep 3.5s ease infinite;
+}
+
+@keyframes shimmerSweep {
+  0% {
+    transform: translateX(-120%) skewX(-18deg);
+  }
+  100% {
+    transform: translateX(220%) skewX(-18deg);
+  }
+}
+
+.shimmer-sweep {
+  animation: shimmerSweep 4.5s ease-in-out infinite;
 }

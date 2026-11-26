@@ -5,10 +5,8 @@ import {
   Terminal as TerminalIcon,
   X,
   CornerDownLeft,
-  Sparkles,
   Wind,
   Volume2,
-  VolumeX,
   Code2,
   FolderGit2,
   Mail,
@@ -17,6 +15,8 @@ import {
 } from "lucide-react";
 import { portfolioData } from "@/data/portfolio";
 import { soundEngine } from "@/lib/soundEngine";
+import { initGSAP } from "@/lib/animations";
+import { lockSmoothScroll, scrollToTarget, unlockSmoothScroll } from "@/lib/scroll";
 
 interface CommandOutput {
   id: string;
@@ -39,41 +39,82 @@ export default function InteractiveTerminal({
     {
       id: "welcome",
       type: "system",
-      text: "AMJ Autumn Terminal v2.4 initialized. Type 'help' to inspect commands or tap quick pills below.",
+      text: "AMJ Autumn Terminal v2.5 initialized. Type 'help' to inspect commands or tap quick pills below.",
     },
   ]);
 
   const inputRef = useRef<HTMLInputElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const windowRef = useRef<HTMLDivElement | null>(null);
+  const idCounterRef = useRef(0);
 
-  // Focus input on open
+  const nextId = (prefix: string) => {
+    idCounterRef.current += 1;
+    return `${prefix}-${idCounterRef.current}`;
+  };
+
   useEffect(() => {
-    if (isOpen) {
-      setTimeout(() => inputRef.current?.focus(), 100);
-      soundEngine.playChime(659.25);
+    if (!isOpen) return;
+
+    lockSmoothScroll();
+    const focusTimer = window.setTimeout(() => inputRef.current?.focus(), 120);
+    soundEngine.playChime(659.25);
+
+    if (
+      windowRef.current &&
+      !window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      const { gsap } = initGSAP();
+      gsap.fromTo(
+        windowRef.current,
+        {
+          scale: 0.9,
+          y: 28,
+          rotateX: 14,
+          opacity: 0,
+          transformOrigin: "center bottom",
+        },
+        {
+          scale: 1,
+          y: 0,
+          rotateX: 0,
+          opacity: 1,
+          duration: 0.45,
+          ease: "back.out(1.25)",
+        }
+      );
     }
+
+    return () => {
+      window.clearTimeout(focusTimer);
+      unlockSmoothScroll();
+    };
   }, [isOpen]);
 
-  // Auto-scroll outputs
   useEffect(() => {
     if (scrollRef.current) {
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
     }
   }, [outputs]);
 
-  // Execute terminal command
+  const jumpToSection = (selector: string) => {
+    onClose();
+    window.setTimeout(() => {
+      scrollToTarget(selector, { offset: -20, duration: 1.25 });
+    }, 60);
+  };
+
   const executeCommand = (cmdStr: string) => {
     const trimmed = cmdStr.trim();
     if (!trimmed) return;
 
     soundEngine.playClick();
 
-    // Add to user history
     setHistory((prev) => [...prev, trimmed]);
     setHistoryIndex(-1);
 
     const userEntry: CommandOutput = {
-      id: String(Date.now()),
+      id: nextId("usr"),
       type: "user",
       text: `asli@mich-jose:~$ ${trimmed}`,
     };
@@ -87,7 +128,7 @@ export default function InteractiveTerminal({
     switch (command) {
       case "help":
         responseEntry = {
-          id: String(Date.now() + 1),
+          id: nextId("sys"),
           type: "system",
           text: `AVAILABLE COMMANDS:
 • projects [query]  - Search and inspect projects (e.g. 'projects ai', 'projects ecommerce')
@@ -101,7 +142,7 @@ export default function InteractiveTerminal({
         };
         break;
 
-      case "projects":
+      case "projects": {
         const filteredProjects = arg
           ? portfolioData.projects.filter(
               (p) =>
@@ -113,30 +154,27 @@ export default function InteractiveTerminal({
 
         if (filteredProjects.length === 0) {
           responseEntry = {
-            id: String(Date.now() + 1),
+            id: nextId("err"),
             type: "error",
             text: `No projects found matching "${arg}". Try 'projects' to list all.`,
           };
         } else {
           responseEntry = {
-            id: String(Date.now() + 1),
+            id: nextId("ok"),
             type: "success",
             text: `Found ${filteredProjects.length} curated exhibit(s):`,
             actions: filteredProjects.map((p) => ({
               label: `0${portfolioData.projects.indexOf(p) + 1} // ${p.title}`,
-              action: () => {
-                onClose();
-                const el = document.getElementById("projects");
-                el?.scrollIntoView({ behavior: "smooth" });
-              },
+              action: () => jumpToSection("#projects"),
             })),
           };
         }
         break;
+      }
 
       case "skills":
         responseEntry = {
-          id: String(Date.now() + 1),
+          id: nextId("sys"),
           type: "system",
           text: `CORE CAPABILITY ARCHITECTURE:
 • Frontend Development: React.js, Next.js, TypeScript, Tailwind CSS, GSAP
@@ -147,10 +185,7 @@ export default function InteractiveTerminal({
           actions: [
             {
               label: "Explore Skills Showcase ↗",
-              action: () => {
-                onClose();
-                document.getElementById("skills")?.scrollIntoView({ behavior: "smooth" });
-              },
+              action: () => jumpToSection("#skills"),
             },
           ],
         };
@@ -161,27 +196,28 @@ export default function InteractiveTerminal({
         window.dispatchEvent(new CustomEvent("summon-gust"));
         soundEngine.playWhirlwind();
         responseEntry = {
-          id: String(Date.now() + 1),
+          id: nextId("ok"),
           type: "success",
           text: "🍂 Autumn Whirlwind summoned! Maple leaves and stardust swirling across the viewport.",
         };
         break;
 
       case "sound":
-      case "audio":
+      case "audio": {
         const isMuted = soundEngine.toggleMute();
         responseEntry = {
-          id: String(Date.now() + 1),
+          id: nextId("snd"),
           type: isMuted ? "system" : "success",
           text: isMuted
             ? "🔇 Ambient Autumn Audio: Muted"
             : "🎵 Ambient Autumn Audio: Playing (procedural wind rustle & pentatonic chime active)",
         };
         break;
+      }
 
       case "contact":
         responseEntry = {
-          id: String(Date.now() + 1),
+          id: nextId("ok"),
           type: "success",
           text: `COMMUNICATION CHANNELS:
 • Email: ${portfolioData.socials.email}
@@ -191,10 +227,7 @@ export default function InteractiveTerminal({
           actions: [
             {
               label: "Jump to Contact Section",
-              action: () => {
-                onClose();
-                document.getElementById("contact")?.scrollIntoView({ behavior: "smooth" });
-              },
+              action: () => jumpToSection("#contact"),
             },
           ],
         };
@@ -202,7 +235,7 @@ export default function InteractiveTerminal({
 
       case "about":
         responseEntry = {
-          id: String(Date.now() + 1),
+          id: nextId("sys"),
           type: "system",
           text: `${portfolioData.personal.name}
 ${portfolioData.personal.title}
@@ -210,10 +243,7 @@ ${portfolioData.personal.tagline}`,
           actions: [
             {
               label: "Read Full Bio",
-              action: () => {
-                onClose();
-                document.getElementById("about")?.scrollIntoView({ behavior: "smooth" });
-              },
+              action: () => jumpToSection("#about"),
             },
           ],
         };
@@ -232,7 +262,7 @@ ${portfolioData.personal.tagline}`,
 
       default:
         responseEntry = {
-          id: String(Date.now() + 1),
+          id: nextId("err"),
           type: "error",
           text: `Command not recognized: '${command}'. Type 'help' for options.`,
         };
@@ -275,17 +305,17 @@ ${portfolioData.personal.tagline}`,
       role="dialog"
       aria-modal="true"
       aria-label="Interactive Command Center"
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-6 bg-black/80 backdrop-blur-xl animate-in fade-in duration-200"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-6 bg-black/80 backdrop-blur-xl"
+      style={{ perspective: "1200px" }}
     >
-      {/* Background click to dismiss */}
       <div className="absolute inset-0 -z-10" onClick={onClose} />
 
-      {/* Terminal Window Canvas */}
-      <div className="relative w-full sm:max-w-3xl h-[88vh] sm:h-[620px] rounded-t-3xl sm:rounded-3xl overflow-hidden glass-panel border border-[#F0A352]/40 bg-[#161210]/98 shadow-2xl flex flex-col justify-between">
-        {/* Top Amber Flare */}
+      <div
+        ref={windowRef}
+        className="relative w-full sm:max-w-3xl h-[88dvh] sm:h-[620px] rounded-t-3xl sm:rounded-3xl overflow-hidden glass-panel border border-[#F0A352]/40 bg-[#161210]/98 shadow-2xl flex flex-col justify-between"
+      >
         <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-[#F0A352] to-transparent shadow-sm shadow-[#F0A352]" />
 
-        {/* Window Title Bar */}
         <div className="px-5 py-3.5 border-b border-[#C96F3B]/30 bg-[#1F1814] flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2.5">
             <div className="flex items-center gap-1.5">
@@ -296,7 +326,7 @@ ${portfolioData.personal.tagline}`,
             <div className="flex items-center gap-2 pl-3 border-l border-[#C96F3B]/30">
               <TerminalIcon className="w-4 h-4 text-[#F0A352]" />
               <span className="text-xs font-mono font-bold text-[#F5EFE5] tracking-wider">
-                AMJ COMMAND CENTER // CLI
+                AMJ COMMAND CENTER {"//"} CLI
               </span>
             </div>
           </div>
@@ -315,7 +345,6 @@ ${portfolioData.personal.tagline}`,
           </div>
         </div>
 
-        {/* Quick-Tap Action Pills for Touch / Fast Navigation */}
         <div className="px-4 py-2 border-b border-[#C96F3B]/20 bg-[#181310] flex items-center gap-2 overflow-x-auto no-scrollbar shrink-0">
           {[
             { label: "help", icon: <HelpCircle className="w-3 h-3" /> },
@@ -337,10 +366,10 @@ ${portfolioData.personal.tagline}`,
           ))}
         </div>
 
-        {/* Terminal Output Log */}
         <div
           ref={scrollRef}
-          className="flex-1 p-5 overflow-y-auto space-y-3 font-mono text-xs text-[#F5EFE5]/90 scrollbar-thin scrollbar-thumb-[#C96F3B]/30"
+          data-lenis-prevent
+          className="flex-1 p-5 overflow-y-auto space-y-3 font-mono text-xs text-[#F5EFE5]/90 custom-scrollbar"
         >
           {outputs.map((out) => (
             <div key={out.id} className="leading-relaxed whitespace-pre-wrap">
@@ -374,7 +403,6 @@ ${portfolioData.personal.tagline}`,
           ))}
         </div>
 
-        {/* Input Bar */}
         <div className="p-3 sm:p-4 border-t border-[#C96F3B]/30 bg-[#1D1714] flex items-center gap-2.5 shrink-0">
           <span className="text-xs font-mono font-bold text-[#F0A352] shrink-0 pl-1">
             amj@portfolio:~$

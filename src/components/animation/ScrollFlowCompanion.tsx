@@ -91,12 +91,13 @@ export default function ScrollFlowCompanion() {
           {[14, 20, 10, 18, 12].map((baseHeight, i) => (
             <span
               key={i}
-              className="w-0.5 bg-[#C96F3B] rounded-full transition-all duration-200"
+              className={`w-0.5 bg-[#C96F3B] rounded-full transition-all duration-200 ${
+                isScrolling ? "animate-pulse" : ""
+              }`}
               style={{
-                height: isScrolling
-                  ? `${Math.max(6, (baseHeight * (1 + Math.sin(Date.now() * 0.01 + i))) / 2)}px`
-                  : "6px",
+                height: isScrolling ? `${baseHeight}px` : "6px",
                 opacity: isScrolling ? 0.95 : 0.45,
+                animationDelay: `${i * 90}ms`,
               }}
             />
           ))}

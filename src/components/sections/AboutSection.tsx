@@ -1,57 +1,34 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef } from "react";
 import Image from "next/image";
 import { Sparkles, BookOpen, Heart, GraduationCap, Briefcase } from "lucide-react";
 import SectionHeading from "@/components/ui/SectionHeading";
 import { portfolioData } from "@/data/portfolio";
 import { initGSAP } from "@/lib/animations";
+import { useTilt3D } from "@/hooks/useTilt3D";
 
 export default function AboutSection() {
   const sectionRef = useRef<HTMLElement | null>(null);
   const bgImageRef = useRef<HTMLDivElement | null>(null);
-  const cardRef = useRef<HTMLDivElement | null>(null);
+  const cardWrapperRef = useRef<HTMLDivElement | null>(null);
   const bioRef = useRef<HTMLDivElement | null>(null);
+  const credentialsRef = useRef<HTMLDivElement | null>(null);
   const learningRef = useRef<HTMLDivElement | null>(null);
   const interestsRef = useRef<HTMLDivElement | null>(null);
 
-  const [tilt, setTilt] = useState({
-    rotateX: 0,
-    rotateY: 0,
-    glareX: 50,
-    glareY: 50,
-    isHovered: false,
-  });
-
-  const handleCardMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (!cardRef.current) return;
-    const rect = cardRef.current.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
-    const centerX = rect.width / 2;
-    const centerY = rect.height / 2;
-
-    const rotateX = ((y - centerY) / centerY) * -6;
-    const rotateY = ((x - centerX) / centerX) * 6;
-    const glareX = (x / rect.width) * 100;
-    const glareY = (y / rect.height) * 100;
-
-    setTilt({ rotateX, rotateY, glareX, glareY, isHovered: true });
-  };
-
-  const handleCardMouseLeave = () => {
-    setTilt({ rotateX: 0, rotateY: 0, glareX: 50, glareY: 50, isHovered: false });
-  };
+  const portraitTiltRef = useTilt3D<HTMLDivElement>({ maxTilt: 7, scale: 1.02 });
+  const eduTiltRef = useTilt3D<HTMLDivElement>({ maxTilt: 5, scale: 1.015 });
+  const expTiltRef = useTilt3D<HTMLDivElement>({ maxTilt: 5, scale: 1.015 });
 
   useEffect(() => {
-    const { gsap, ScrollTrigger } = initGSAP();
+    const { gsap } = initGSAP();
 
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       return;
     }
 
     const ctx = gsap.context(() => {
-      // 1. Background Cinematic Parallax
       if (bgImageRef.current && sectionRef.current) {
         gsap.to(bgImageRef.current, {
           yPercent: 18,
@@ -61,36 +38,71 @@ export default function AboutSection() {
             trigger: sectionRef.current,
             start: "top bottom",
             end: "bottom top",
-            scrub: true,
+            scrub: 1.0,
           },
         });
       }
 
       const isMobile = window.innerWidth < 768;
 
-      // 2. Smooth Progressive Card & Content Tracking Reveals
-      const revealItems = [
-        { el: cardRef.current, x: isMobile ? 0 : -40, start: "top 80%" },
-        { el: bioRef.current, x: isMobile ? 0 : 40, start: "top 78%" },
-        { el: learningRef.current, x: isMobile ? 0 : 35, start: "top 76%" },
-        { el: interestsRef.current, x: isMobile ? 0 : 30, start: "top 74%" },
-      ];
-
-      revealItems.forEach(({ el, x, start }) => {
-        if (!el) return;
+      if (cardWrapperRef.current) {
         gsap.fromTo(
-          el,
-          { opacity: 0, y: isMobile ? 25 : 50, x, scale: isMobile ? 1 : 0.96 },
+          cardWrapperRef.current,
+          {
+            opacity: 0,
+            y: isMobile ? 28 : 45,
+            x: isMobile ? 0 : -45,
+            rotateY: isMobile ? 0 : -16,
+            scale: isMobile ? 1 : 0.94,
+            transformOrigin: "left center",
+          },
           {
             opacity: 1,
             y: 0,
             x: 0,
+            rotateY: 0,
             scale: 1,
-            duration: isMobile ? 0.6 : 0.95,
-            ease: "power2.out",
+            duration: isMobile ? 0.65 : 0.95,
+            ease: "back.out(1.15)",
+            scrollTrigger: {
+              trigger: cardWrapperRef.current,
+              start: "top 82%",
+              toggleActions: "play none none reverse",
+            },
+          }
+        );
+      }
+
+      const rightPanels = [
+        bioRef.current,
+        credentialsRef.current,
+        learningRef.current,
+        interestsRef.current,
+      ].filter(Boolean) as HTMLElement[];
+
+      rightPanels.forEach((el, idx) => {
+        gsap.fromTo(
+          el,
+          {
+            opacity: 0,
+            y: isMobile ? 22 : 38,
+            x: isMobile ? 0 : 42,
+            rotateX: isMobile ? 0 : 10,
+            scale: isMobile ? 1 : 0.96,
+            transformOrigin: "top center",
+          },
+          {
+            opacity: 1,
+            y: 0,
+            x: 0,
+            rotateX: 0,
+            scale: 1,
+            duration: isMobile ? 0.55 : 0.85,
+            delay: idx * 0.05,
+            ease: "power3.out",
             scrollTrigger: {
               trigger: el,
-              start,
+              start: "top 84%",
               toggleActions: "play none none reverse",
             },
           }
@@ -136,29 +148,21 @@ export default function AboutSection() {
           description="Crafting digital environments that marry the emotional warmth of cinematic visuals with the rigorous discipline of modern web engineering."
         />
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center">
-          {/* Left Column: Studio Workspace Card with 3D Tilt */}
-          <div ref={cardRef} className="lg:col-span-5 relative w-full">
+        <div
+          className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center"
+          style={{ perspective: "1400px" }}
+        >
+          {/* Left Column: Portrait Card with Zero-Rerender 3D Tilt */}
+          <div ref={cardWrapperRef} className="lg:col-span-5 relative w-full will-change-transform">
             <div
-              onMouseMove={handleCardMouseMove}
-              onMouseLeave={handleCardMouseLeave}
-              className="relative rounded-2xl overflow-hidden glass-panel border border-[#C96F3B]/35 shadow-2xl shadow-black/70 group"
-              style={{
-                transform: tilt.isHovered
-                  ? `perspective(1000px) rotateX(${tilt.rotateX.toFixed(2)}deg) rotateY(${tilt.rotateY.toFixed(2)}deg) scale3d(1.02, 1.02, 1.02)`
-                  : "perspective(1000px) rotateX(0deg) rotateY(0deg) scale3d(1, 1, 1)",
-                transition: tilt.isHovered ? "transform 0.1s ease-out" : "transform 0.4s ease-out",
-              }}
+              ref={portraitTiltRef}
+              className="tilt-card-3d relative rounded-2xl overflow-hidden glass-panel border border-[#C96F3B]/35 hover:border-[#F0A352] transition-colors duration-300 shadow-2xl shadow-black/70 group"
             >
-              {/* Specular glare */}
-              {tilt.isHovered && (
-                <div
-                  className="absolute inset-0 pointer-events-none z-30 transition-opacity duration-300 rounded-2xl"
-                  style={{
-                    background: `radial-gradient(circle at ${tilt.glareX}% ${tilt.glareY}%, rgba(240, 163, 82, 0.22) 0%, transparent 65%)`,
-                  }}
-                />
-              )}
+              {/* Top Amber Flare */}
+              <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-[#F0A352] to-transparent opacity-60 group-hover:opacity-100 transition-opacity duration-500 z-30" />
+
+              {/* Specular Radial Glare */}
+              <div className="tilt-glare-layer absolute inset-0 pointer-events-none z-30 rounded-2xl" />
 
               {/* Image Container */}
               <div className="relative h-80 sm:h-96 w-full overflow-hidden">
@@ -172,7 +176,6 @@ export default function AboutSection() {
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-[#201C19] via-[#201C19]/20 to-transparent opacity-90" />
 
-                {/* Corner Crest */}
                 <div className="absolute top-4 left-4 px-3 py-1 rounded-full bg-[#201C19]/85 backdrop-blur-md border border-[#F0A352]/40 text-xs font-mono text-[#F0A352] flex items-center gap-1.5 shadow-md">
                   <Sparkles className="w-3 h-3 text-[#F0A352]" />
                   <span>Asli Mich Jose · Profile</span>
@@ -180,7 +183,7 @@ export default function AboutSection() {
               </div>
 
               {/* Quote Block */}
-              <div className="p-6 bg-[#201C19]/95 backdrop-blur-md border-t border-[#C96F3B]/20">
+              <div className="p-6 bg-[#201C19]/95 backdrop-blur-md border-t border-[#C96F3B]/20 relative z-20">
                 <blockquote className="font-serif italic text-sm sm:text-base text-[#F5EFE5]/90 mb-3 leading-relaxed">
                   &ldquo;{portfolioData.personal.philosophy}&rdquo;
                 </blockquote>
@@ -195,17 +198,17 @@ export default function AboutSection() {
               </div>
             </div>
 
-            {/* Glowing Accent Rim */}
             <div className="absolute -inset-2 rounded-2xl border border-[#F0A352]/20 -z-10 translate-x-3 translate-y-3 pointer-events-none" />
           </div>
 
           {/* Right Column: Narrative & Pillars */}
-          <div className="lg:col-span-7 flex flex-col gap-7">
+          <div className="lg:col-span-7 flex flex-col gap-7" style={{ perspective: "1200px" }}>
             {/* Bio Paragraphs */}
             <div
               ref={bioRef}
-              className="space-y-4 p-6 sm:p-7 rounded-2xl glass-panel border border-[#C96F3B]/25 shadow-xl transition-all duration-300 hover:border-[#F0A352]/40"
+              className="relative overflow-hidden space-y-4 p-6 sm:p-7 rounded-2xl glass-panel border border-[#C96F3B]/25 shadow-xl transition-colors duration-300 hover:border-[#F0A352]/45 group will-change-transform"
             >
+              <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-[#F0A352] to-transparent opacity-40 group-hover:opacity-100 transition-opacity duration-500" />
               {portfolioData.personal.bio.map((paragraph, idx) => (
                 <p
                   key={idx}
@@ -217,9 +220,13 @@ export default function AboutSection() {
             </div>
 
             {/* Education & Experience Credentials Grid */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {/* Education Card */}
-              <div className="p-4 sm:p-5 rounded-2xl glass-panel border border-[#C96F3B]/30 hover:border-[#F0A352] transition-colors bg-[#181310]/85">
+            <div ref={credentialsRef} className="grid grid-cols-1 sm:grid-cols-2 gap-4 will-change-transform">
+              <div
+                ref={eduTiltRef}
+                className="tilt-card-3d relative overflow-hidden p-4 sm:p-5 rounded-2xl glass-panel border border-[#C96F3B]/30 hover:border-[#F0A352] transition-colors bg-[#181310]/85 group"
+              >
+                <div className="tilt-glare-layer absolute inset-0 pointer-events-none z-20 rounded-2xl" />
+                <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-[#F0A352] to-transparent opacity-45 group-hover:opacity-100 transition-opacity" />
                 <div className="flex items-center gap-2.5 text-xs font-mono text-[#F0A352] uppercase tracking-wider mb-2">
                   <GraduationCap className="w-4 h-4 text-[#F0A352]" />
                   <span>Education</span>
@@ -235,8 +242,12 @@ export default function AboutSection() {
                 </span>
               </div>
 
-              {/* Experience Card */}
-              <div className="p-4 sm:p-5 rounded-2xl glass-panel border border-[#C96F3B]/30 hover:border-[#F0A352] transition-colors bg-[#181310]/85">
+              <div
+                ref={expTiltRef}
+                className="tilt-card-3d relative overflow-hidden p-4 sm:p-5 rounded-2xl glass-panel border border-[#C96F3B]/30 hover:border-[#F0A352] transition-colors bg-[#181310]/85 group"
+              >
+                <div className="tilt-glare-layer absolute inset-0 pointer-events-none z-20 rounded-2xl" />
+                <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-[#F0A352] to-transparent opacity-45 group-hover:opacity-100 transition-opacity" />
                 <div className="flex items-center gap-2.5 text-xs font-mono text-[#F0A352] uppercase tracking-wider mb-2">
                   <Briefcase className="w-4 h-4 text-[#F0A352]" />
                   <span>Industry Experience</span>
@@ -256,8 +267,9 @@ export default function AboutSection() {
             {/* Current Learning Goals */}
             <div
               ref={learningRef}
-              className="p-6 sm:p-7 rounded-2xl glass-panel-warm border border-[#C96F3B]/30 shadow-xl transition-all duration-300 hover:border-[#F0A352]/50"
+              className="relative overflow-hidden p-6 sm:p-7 rounded-2xl glass-panel-warm border border-[#C96F3B]/30 shadow-xl transition-colors duration-300 hover:border-[#F0A352]/50 group will-change-transform"
             >
+              <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-[#F0A352] to-transparent opacity-45 group-hover:opacity-100 transition-opacity" />
               <div className="flex items-center gap-2.5 text-xs font-mono text-[#F0A352] uppercase tracking-wider mb-4">
                 <BookOpen className="w-4 h-4" />
                 <span>Current Learning Expeditions</span>
@@ -278,7 +290,7 @@ export default function AboutSection() {
             {/* Development Interests */}
             <div
               ref={interestsRef}
-              className="p-5 rounded-2xl glass-panel border border-[#C96F3B]/20 transition-all duration-300 hover:border-[#F0A352]/40"
+              className="relative overflow-hidden p-5 rounded-2xl glass-panel border border-[#C96F3B]/20 transition-colors duration-300 hover:border-[#F0A352]/40 group will-change-transform"
             >
               <div className="flex items-center gap-2 text-xs font-mono text-[#F5EFE5]/70 uppercase tracking-wider mb-3">
                 <Heart className="w-3.5 h-3.5 text-[#C96F3B]" />

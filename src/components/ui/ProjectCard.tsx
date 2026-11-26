@@ -1,15 +1,15 @@
 "use client";
 
-import React, { useRef } from "react";
+import React from "react";
 import Image from "next/image";
 import { Project } from "@/data/portfolio";
-import { ArrowUpRight, Sparkles } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 import { GithubIcon } from "@/components/ui/Icons";
+import { useTilt3D } from "@/hooks/useTilt3D";
 
 interface ProjectCardProps {
   project: Project;
   index: number;
-  totalProjects?: number;
   isSelected?: boolean;
   onSelectProject?: (project: Project) => void;
 }
@@ -17,25 +17,33 @@ interface ProjectCardProps {
 export default function ProjectCard({
   project,
   index,
-  totalProjects = 5,
   isSelected = false,
   onSelectProject,
 }: ProjectCardProps) {
-  const cardRef = useRef<HTMLElement | null>(null);
+  const tiltRef = useTilt3D<HTMLElement>({ maxTilt: 4.5, scale: 1.012 });
   const formattedNum = `0${index + 1}`;
 
   return (
     <article
-      ref={cardRef}
+      ref={tiltRef}
       tabIndex={0}
       aria-label={`Project ${formattedNum}: ${project.title}`}
       onClick={() => onSelectProject?.(project)}
-      className={`group relative w-full h-full rounded-3xl overflow-hidden glass-panel border flex flex-col justify-between focus:outline-none focus:ring-2 focus:ring-[#F0A352] bg-[#181310] transition-all duration-300 select-none cursor-pointer ${
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onSelectProject?.(project);
+        }
+      }}
+      className={`tilt-card-3d group relative w-full h-full rounded-3xl overflow-hidden glass-panel border flex flex-col justify-between focus:outline-none focus:ring-2 focus:ring-[#F0A352] bg-[#181310] transition-colors duration-300 select-none cursor-pointer ${
         isSelected
           ? "border-[#F0A352] ring-2 ring-[#F0A352]/50 shadow-[0_0_40px_rgba(240,163,82,0.35)]"
           : "border-[#C96F3B]/35 hover:border-[#F0A352] shadow-[0_25px_60px_-15px_rgba(0,0,0,0.92)]"
       }`}
     >
+      {/* Dynamic Radial Amber Specular Glare */}
+      <div className="tilt-glare-layer absolute inset-0 pointer-events-none z-20 rounded-3xl" />
+
       {/* Background Project Image with Cinematic Gradient */}
       <div className="absolute inset-0 w-full h-full pointer-events-none">
         <Image
@@ -46,7 +54,6 @@ export default function ProjectCard({
           sizes="(max-width: 768px) 95vw, 85vw"
           className="object-cover object-center transition-transform duration-1000 ease-out group-hover:scale-105 brightness-[0.70] contrast-[1.1]"
         />
-        {/* Multilayer gradient: ensures top tab and bottom text have 100% crystal contrast */}
         <div className="absolute inset-0 bg-gradient-to-t from-[#181310] via-[#181310]/65 to-[#181310]/35" />
         <div className="absolute inset-0 bg-gradient-to-b from-[#181310]/85 via-transparent to-[#181310]/95" />
       </div>
@@ -61,7 +68,7 @@ export default function ProjectCard({
         }`}
       />
 
-      {/* 1. TACTILE TOP TAB HEADER: Remains permanently exposed & touchable when stacked */}
+      {/* 1. TACTILE TOP TAB HEADER */}
       <div
         onClick={(e) => {
           e.stopPropagation();
@@ -106,19 +113,16 @@ export default function ProjectCard({
         </div>
       </div>
 
-      {/* 2. BOTTOM CONTENT: Clean, reduced text, bold title, tags & action links */}
+      {/* 2. BOTTOM CONTENT */}
       <div className="p-5 sm:p-8 relative z-20 flex flex-col justify-end">
-        {/* Title */}
         <h3 className="text-xl sm:text-3xl md:text-4xl font-serif font-bold text-[#F5EFE5] group-hover:text-[#F0A352] transition-colors duration-300 tracking-tight mb-2">
           {project.title}
         </h3>
 
-        {/* Short, crisp description */}
         <p className="text-xs sm:text-sm text-[#F5EFE5]/80 font-sans font-light leading-relaxed max-w-2xl mb-4 line-clamp-2">
           {project.description}
         </p>
 
-        {/* Tech tags & links row */}
         <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[#C96F3B]/25">
           <div className="flex flex-wrap gap-1.5 sm:gap-2">
             {project.techStack.map((tech) => (
